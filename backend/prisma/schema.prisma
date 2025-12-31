@@ -1,0 +1,188 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id              String             @id @default(cuid())
+  name            String
+  email           String             @unique
+  phone           String
+  password        String
+  location        String
+  pincode         String
+  tenantId        String             @unique
+  organizationType String?
+  status          OrganizationStatus @default(ACTIVE)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  deactivedAt     DateTime?
+  billingAmount   Float?             @default(0.00)
+  nextBillingDate DateTime?
+  attendance      Attendance[]
+  employees       Employee[]
+  holidays        Holiday[]
+  reports         Report[]
+  users           User[]
+
+  @@map("organizations")
+  billingHistory BillingHistory[]
+}
+
+model BillingHistory {
+  id              String       @id @default(cuid())
+  organizationId  String
+  amount          Float
+  billingDate     DateTime     @default(now())
+  nextBillingDate DateTime?
+  status          String       @default("PAID")
+  invoiceNumber   String?
+  createdAt       DateTime     @default(now())
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("billing_history")
+}
+
+model User {
+  id             String       @id @default(cuid())
+  email          String       @unique
+  password       String
+  role           UserRole
+  organizationId String
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("users")
+}
+
+model Employee {
+  id             String         @id @default(cuid())
+  employeeId     String         @unique
+  fullName       String
+  email          String         @unique
+  password       String
+  phone          String
+  address        String
+  pincode        String
+  loginTime      String?
+  logoutTime     String?
+  joinDate       DateTime       @default(now())
+  faceData       String?
+  status         EmployeeStatus @default(ACTIVE)
+  organizationId String
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  attendance     Attendance[]
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  leaves         Leave[]
+
+  @@map("employees")
+}
+
+model Attendance {
+  id             String           @id @default(cuid())
+  checkInTime    DateTime?
+  checkOutTime   DateTime?
+  date           DateTime
+  status         AttendanceStatus @default(PRESENT)
+  isLate         Boolean          @default(false)
+  location       String?
+  faceMatched    Boolean          @default(false)
+  employeeId     String
+  organizationId String
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  employee       Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, date])
+  @@map("attendance")
+}
+
+model Leave {
+  id         String      @id @default(cuid())
+  employeeId String
+  date       DateTime
+  reason     String
+  status     LeaveStatus @default(PENDING)
+  approvedBy String?
+  approvedAt DateTime?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  employee   Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, date])
+  @@map("leaves")
+}
+
+model Holiday {
+  id             String       @id @default(cuid())
+  name           String
+  startDate      DateTime
+  endDate        DateTime
+  type           String       @default("FESTIVAL") // FESTIVAL, WEEKEND, OTHER
+  organizationId String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("holidays")
+}
+
+model Report {
+  id             String       @id @default(cuid())
+  type           ReportType
+  filePath       String
+  generatedFor   String
+  date           DateTime
+  organizationId String
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("reports")
+}
+
+enum OrganizationStatus {
+  ACTIVE
+  INACTIVE
+  PENDING
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  EMPLOYER
+  EMPLOYEE
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  INACTIVE
+  PENDING
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  LEAVE
+  HOLIDAY
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ReportType {
+  DAILY
+  MONTHLY
+  EMPLOYEE_SUMMARY
+}
